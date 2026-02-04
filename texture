@@ -1,0 +1,261 @@
+from PIL import Image,ImageDraw,ImageEnhance
+import math
+import random
+
+def changecolour(start_colour,end_colour,ratio):
+    r1,g1,b1 = start_colour
+    r2,g2,b2 = end_colour
+    r = int(r1 + (r2 - r1)*ratio)
+    g = int(g1 + (g2 - g1)*ratio)
+    b = int(b1 + (b2 - b1)*ratio)
+    return (r,g,b)
+    
+
+
+
+
+def drawCircle(canvas,cx,cy,radius,start_colour,end_colour,thickness,angle1,angle2) -> None:
+    dr = 7
+    drRad = dr / 360 * 2 * math.pi
+    for theta in range(angle1,angle2,dr):
+        thetaRad = (theta / 360) * (2 * math.pi)
+        ratio = (theta - 180) / 180
+        current_colour = changecolour(start_colour, end_colour, ratio)
+        x1 = cx + radius * math.cos(thetaRad)
+        y1 = cy + radius * math.sin(thetaRad)
+        x2 = cx + radius * math.cos(thetaRad+drRad)
+        y2 = cy + radius * math.sin(thetaRad+drRad)
+        canvas.line((( int(x1) , int(y1) ),( int(x2) , int(y2))), current_colour, int (thickness))
+
+resolution = 4096  
+background_colour = (0,0,0) 
+circle_colour = (0,127,240)
+step = 256
+line_thickness = 40
+ 
+ 
+#Basecolour Map
+image = Image.new("RGB",(resolution,resolution),background_colour)
+canvas = ImageDraw.Draw(image)
+
+for x in range(0,resolution,step):
+    for y in range(0,resolution,step):
+        drawCircle(
+            canvas,x + step / 2, y + step / 2,step / 2, (0,255,0),(0,0,255),int(line_thickness),190,350
+            )
+for x1 in range(0,4224,step):
+    for y1 in range(0,4224,step):
+        drawCircle(
+            canvas,x1 , y1 , step / 2, (0,255,0),(0,0,255), int(line_thickness),190,350
+            )
+for x1 in range(0,4224,step):
+    for y1 in range(resolution,4224,step):
+        drawCircle(
+            canvas,x1 , y1 , step / 2, (0,255,0),(0,0,255), int(line_thickness),180,360
+            )
+         
+for x in range(0,resolution,step):
+    for y in range(0,resolution,step):
+        drawCircle(
+            canvas,x + step / 2, y + step / 2 ,step / 4,  (0,255,0),(0,0,255), int(line_thickness / 2),190,350,
+            )
+for x1 in range(0,4224,step):
+    for y1 in range(0,resolution,step):
+        drawCircle(
+            canvas,x1  , y1  , step / 3 , (0,255,0),(0,0,255), int(line_thickness /3),190,350
+            )
+        drawCircle(
+            canvas,x1  , y1 + step/20  , step / 4 ,  (0,255,0),(0,0,255), int(line_thickness /3),198,342
+            )
+
+for x1 in range(0,4224,step):
+    for y1 in range(resolution,4224,step):
+        drawCircle(
+            canvas,x1  , y1  , step / 3 , (0,255,0),(0,0,255), int(line_thickness /3),180,360
+            )
+        drawCircle(
+            canvas,x1  , y1 + step/20  , step / 4 ,  (0,255,0),(0,0,255), int(line_thickness /3),180,360
+            )
+
+
+image.show()
+image.save("BASEcolour.png")
+
+ 
+#OpacityMap
+image_alpha = Image.new("RGB", (resolution, resolution), (0,0,0))
+canvas_alpha = ImageDraw.Draw(image_alpha)
+
+for x in range(0,resolution,step):
+    for y in range(0, resolution, step):
+        drawCircle(
+            canvas_alpha,x + step / 2, y + step / 2,step / 2, (255,255,255),(255,255,255), int(line_thickness),185,355
+            )
+
+for x1 in range(0,4224,step):
+    for y1 in range(0,4224,step):
+         drawCircle(
+            canvas_alpha,x1 , y1 , step / 2, (255,255,255),(255,255,255), int(line_thickness),185,355
+            )
+
+for x in range(0,resolution,step):
+    for y in range(0,resolution,step):
+        drawCircle(
+            canvas_alpha,x + step / 2, y + step / 2 ,step / 4,  (255,255,255),(255,255,255), int(line_thickness / 2),180,360
+            )
+
+for x1 in range(0,4224,step):
+    for y1 in range(0,4224,step):
+        drawCircle(
+            canvas_alpha,x1  , y1  , step / 3 , ( 255,255,255 ),(255,255,255 ),int(line_thickness /3),180,360
+            )
+        drawCircle(
+            canvas_alpha,x1  , y1 + step/20  , step / 4 ,  ( 255,255,255 ),( 255,255,255 ), int(line_thickness /3),185,355
+            )
+
+image_alpha.show()
+image_alpha.save("OpacityMap.png")
+
+#Normalmap
+image_path = "OpacityMap.png"
+image = Image.open(image_path).convert('L')
+pixels = image.load()
+width, height = image.size
+for x in range(width):
+    for y in range(height):
+        pixel_value = pixels[x, y]
+        inverted_pixel = 255 - pixel_value
+        pixels[x, y] = inverted_pixel
+
+image.save("invertedOpacityMap.png")
+def normal_map_from_texture(texture):
+    width, height = texture.size
+
+    normal_map = Image.new("RGB", (width, height))
+    pixels = normal_map.load()
+    gray_pixels = texture.load()
+
+    for x in range(1, width - 1):  
+        for y in range(1, height - 1):  
+            left_pixels = gray_pixels[x - 1, y]
+            right_pixels = gray_pixels[x + 1, y]
+            up_pixels = gray_pixels[x, y - 1]   
+            down_pixels = gray_pixels[x, y + 1]   
+
+            gray_change_x = left_pixels - right_pixels
+            gray_change_y = up_pixels - down_pixels
+
+            nx = gray_change_x
+            ny = gray_change_y
+            nz = 255  
+
+            all = math.sqrt(nx * nx + ny * ny + nz * nz)
+
+            if all != 0:
+                nx = int((nx / all + 1) * 127.5)
+                ny = int((ny / all + 1) * 127.5)
+                nz = int((nz / all + 1) * 127.5)
+            else:
+
+                nx, ny, nz = 127, 127, 255
+
+            nx = max(0, min(255, nx))
+            ny = max(0, min(255, ny))
+            nz = max(0, min(255, nz))
+
+            pixels[x, y] = (nx, ny, nz)
+
+    return normal_map
+own_texture = Image.open("invertedOpacityMap.png") 
+normal_map = normal_map_from_texture(own_texture)
+ 
+normal_map.save("NO_.png")
+image = Image.open("NO_.png")
+contrast_enhancer = ImageEnhance.Contrast(image)
+image_with_high_contrast = contrast_enhancer.enhance(3.0)
+image_with_high_contrast.show()
+image_with_high_contrast.save("Normalmap.png")
+#Metalmap
+image = Image.open("BASEcolour.png")
+grayscale_image = image.convert("L")
+grayscale_image.save("L.png") 
+image = Image.open("L.png")
+contrast_enhancer = ImageEnhance.Contrast(image)
+image_with_high_contrast = contrast_enhancer.enhance(3.0)
+image_with_high_contrast.show() 
+image_with_high_contrast.save("MetalMap1.png")
+
+
+#Metalmap2
+width, height = 1024, 4096
+metalness_image = Image.new("L", (width, height), color=0)
+pixels = metalness_image.load()
+for y in range(height):
+    for x in range(width):
+        center_x1 = width // 2
+        d = math.sqrt((x - center_x1) ** 2 )
+        max_distance = math.sqrt(center_x1 ** 2 ) 
+        intensity = int((1-(d / max_distance)) * 255)
+        pixels[x,y] = intensity
+
+metalness_image.save("metal.png")
+width1, height1 = 2048, 4096
+metalness_image = Image.new("L", (width1, height1), color=0)
+pixels = metalness_image.load()
+
+for y in range(height):
+    for x in range(width*2):
+        center_x1 = width
+        d = math.sqrt((x - center_x1) ** 2 )
+        max_distance = math.sqrt(center_x1 ** 2 ) 
+        intensity = int((1-(d / max_distance)) * 255)
+        pixels[x,y] = intensity
+
+metalness_image.save("metal2.png")
+ 
+screen_height = 4096
+screen_width = 4096
+image_height = 4096
+image_width = 2048
+
+original_image = Image.open("metal.png")
+original_image2 = Image.open("metal2.png")
+width, height = original_image.size
+new_image = Image.new("RGB", (width * 4, height))
+new_image.paste(original_image, (0, 0))
+new_image.paste(original_image, (width , 0))
+new_image.paste(original_image2, (width * 2 , 0))
+new_image.show()
+new_image.save("MetalMap2.png")
+
+#Roughness Map
+
+width = 4096
+height = 4096
+
+def Roughness_map(width, height,num_lines):
+    img = Image.new("L", (width, height), color=255)
+    pixels = img.load()
+    for x in range(width):
+        for y in range(height):
+            
+            roughness_value = random.randint(0, 255)
+            pixels[x, y] = roughness_value
+    draw = ImageDraw.Draw(img)
+    for lines in range(num_lines):
+         
+        start_x = random.randint(0, width)
+        start_y = random.randint(0, height)
+        end_x = random.randint(0, width)
+        end_y = random.randint(0, height)
+        line_color = random.randint(0, 255)
+        draw.line((start_x, start_y, end_x, end_y), fill=line_color, width=1)
+
+    return img
+ 
+num_lines = 500
+RoughnessMap = Roughness_map(width, height, num_lines)
+RoughnessMap.show()
+RoughnessMap.save("RoughnessMap.png")
+
+   
